@@ -74,3 +74,17 @@
 .catalog-alert{border:1px solid #705133;background:#30271e;color:#ffd485;border-radius:9px;padding:12px 15px;margin-bottom:18px;font-size:13px}
 .demo-button{text-decoration:none}
 .download-button{text-decoration:none;margin:0 0 10px}
+.orders-panel{margin-top:26px;background:#1a2330;border:1px solid #303b47;border-radius:12px;padding:20px}
+.orders-panel h2{font-size:21px;margin-bottom:12px}
+.orders-panel p,.order-card small{color:#a0adbe}
+.order-card{border-top:1px solid #303b47;padding:12px 0;display:grid;gap:5px}
+.order-card>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.order-status{font-size:12px;color:#ffbd48}
+
+.catalog-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.catalog-filters label{display:grid;gap:5px;color:#a0adbe;font-size:12px;font-weight:600}
+.catalog-filters select{background:#141b25;color:#e7edf2;border:1px solid #39485a;border-radius:7px;padding:8px 12px;font:inherit;min-width:120px}
+.catalog-filters button,.text-action{color:var(--mint);font-size:12px;font-weight:650;padding:8px 0}
+.order-card b{font-size:15px}
+.orders-panel .panel-tools{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.order-items{margin:2px 0;padding-left:18px;color:#b4c1cf;font-size:13px}

@@ -114,3 +114,21 @@ Relancer aussi Next.js avec npm run dev. En production, les médias locaux doive
 Après la migration, dans **Catalogue → Modifier un produit**, envoyer une image de couverture ou renseigner sa clé dans **Image déjà dans R2**. Utiliser la clé exacte sans le nom du bucket.
 
 Dans **Fichiers et versions**, choisir une édition puis renseigner **Fichier déjà dans R2** si le ZIP existe déjà. Django vérifie sa présence dans le bucket configuré lors de l’enregistrement. Aucun nouvel envoi n’est nécessaire. Une démo publiée propose le téléchargement dans la boutique. Les téléchargements des versions complètes après achat restent à intégrer.
+
+## Bibliothèque synchronisée
+
+Les acquisitions gratuites effectuées avec un compte sont enregistrées dans les possessions Django (table store_entitlement). La bibliothèque se recharge depuis le compte sur chaque appareil. Les téléchargements gratuits sans connexion restent disponibles mais ne sont pas ajoutés à un compte.
+
+Les possessions peuvent aussi être attribuées dans l’administration Django. La simulation de panier ne crée aucune possession. Les commandes payantes et leurs téléchargements seront reliés à la validation des paiements SASPay.
+
+## Commandes et téléchargements des produits possédés
+
+Un joueur connecté peut créer une commande depuis son panier. Elle est enregistrée en attente avec les prix du catalogue Django. L’historique est accessible depuis **Commandes** dans la boutique, avec le détail des produits et le statut.
+
+En attendant SASPay, un administrateur peut sélectionner une commande dans **Commandes** et utiliser **Confirmer un paiement reçu hors ligne et attribuer les produits** uniquement après réception effective du paiement. Cette action attribue les possessions et rend disponibles les versions complètes publiées via R2.
+
+Aucun paiement n’est exécuté par ce parcours. Les téléchargements des produits possédés nécessitent R2. Les commandes et possessions utilisent les tables existantes.
+
+## Navigation et tableau de bord
+
+La boutique propose des filtres par catégorie et prix ainsi qu’un tri par nom ou prix. La bibliothèque présente les produits attribués au compte. Le tableau de bord Django affiche les possessions et les commentaires récents, avec des liens vers leur gestion. La liste des commandes permet de filtrer par état et date et de rechercher un client ou un produit.

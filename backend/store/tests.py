@@ -12,6 +12,19 @@ class CatalogTests(TestCase):
         self.assertEqual(self.client.post("/api/catalog/").status_code,405)
 
 class DashboardTests(TestCase):
+    def test_dashboard_shows_library_and_comment_activity(self):
+        from django.contrib.auth import get_user_model
+        from .models import Entitlement, GameComment
+        user = get_user_model().objects.create_superuser(username="dashboard-admin", password="test-only")
+        product = Product.objects.create(slug="dashboard-game", title="Dashboard Game", kind="Jeu", category="Aventure", description="Test", published=True)
+        Entitlement.objects.create(user=user, product=product)
+        GameComment.objects.create(user=user, product=product, body="Très bon jeu")
+        self.client.force_login(user)
+        response = self.client.get("/admin/")
+        self.assertContains(response, "Produits attribués")
+        self.assertContains(response, "Commentaires récents")
+        self.assertContains(response, "Très bon jeu")
+
     def test_admin_dashboard_renders(self):
         from django.contrib.auth import get_user_model
         user = get_user_model().objects.create_superuser(username="test-admin",email="test@example.com",password="test-only")
@@ -274,3 +287,79 @@ class FreeGameDownloadTests(TestCase):
             game.price = 10
             game.save()
             self.assertEqual(self.client.get("/api/games/free-game/download/").status_code,404)
+
+class LibraryTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_user(username="library-player")
+        self.free = Product.objects.create(slug="free-library",title="Free",kind="Jeu",category="FPS",description="Test",price=0,published=True)
+        self.paid = Product.objects.create(slug="paid-library",title="Paid",kind="Jeu",category="FPS",description="Test",price=20,published=True)
+
+    def test_free_acquisition_persists_and_is_idempotent(self):
+        from unittest.mock import patch
+        from .models import Entitlement
+        with patch("store.library_views._require_user",return_value=(self.user,None)):
+            for _ in range(2):
+                response = self.client.post("/api/library/add/",data='{"product":"free-library"}',content_type="application/json")
+                self.assertEqual(response.status_code,200)
+            self.assertEqual(Entitlement.objects.filter(user=self.user,product=self.free).count(),1)
+            self.assertEqual(self.client.get("/api/library/").json()["product_ids"],["free-library"])
+
+    def test_paid_product_is_not_acquired_as_free(self):
+        from unittest.mock import patch
+        from .models import Entitlement
+        with patch("store.library_views._require_user",return_value=(self.user,None)):
+            response = self.client.post("/api/library/add/",data='{"product":"paid-library"}',content_type="application/json")
+            self.assertEqual(response.status_code,404)
+            self.assertFalse(Entitlement.objects.filter(user=self.user,product=self.paid).exists())
+
+    def test_admin_assigned_product_appears_in_library(self):
+        from unittest.mock import patch
+        from .models import Entitlement
+        Entitlement.objects.create(user=self.user,product=self.paid)
+        with patch("store.library_views._require_user",return_value=(self.user,None)):
+            self.assertEqual(self.client.get("/api/library/").json()["product_ids"],["paid-library"])
+
+class OrderWorkflowTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_user(username="order-player")
+        self.product = Product.objects.create(slug="paid-order-game",title="Game",kind="Jeu",category="FPS",description="Test",price=19.99,published=True)
+
+    def test_order_uses_catalog_price_and_stays_pending(self):
+        from unittest.mock import patch
+        from .models import Order, Entitlement
+        with patch("store.order_views._require_user",return_value=(self.user,None)):
+            response = self.client.post("/api/orders/create/",data='{"products":["paid-order-game"],"total":"0.01"}',content_type="application/json")
+            self.assertEqual(response.status_code,201)
+            order = Order.objects.get()
+            self.assertEqual(str(order.total),"19.99")
+            self.assertEqual(order.status,"pending")
+            self.assertFalse(Entitlement.objects.filter(user=self.user).exists())
+            self.assertEqual(self.client.get("/api/orders/").json()["orders"][0]["id"],order.pk)
+
+    def test_admin_confirmation_grants_possession(self):
+        from unittest.mock import patch
+        from django.contrib import admin
+        from .admin import OrderAdmin
+        from .models import Order, OrderItem, Entitlement
+        order = Order.objects.create(user=self.user,total="19.99")
+        OrderItem.objects.create(order=order,product=self.product,price="19.99")
+        model_admin = OrderAdmin(Order,admin.site)
+        with patch.object(model_admin,"message_user"):
+            model_admin.confirm_external_payment(None,Order.objects.filter(pk=order.pk))
+        order.refresh_from_db()
+        self.assertEqual(order.status,"paid")
+        self.assertTrue(Entitlement.objects.filter(user=self.user,product=self.product).exists())
+
+    def test_download_requires_possession_and_published_release(self):
+        from unittest.mock import patch, PropertyMock
+        from django.test import override_settings
+        from .models import Entitlement, ProductRelease
+        ProductRelease.objects.create(product=self.product,version="1.0",file="games/game.zip",published=True)
+        with patch("store.order_views._require_user",return_value=(self.user,None)):
+            self.assertEqual(self.client.get("/api/library/download/paid-order-game/").status_code,404)
+            Entitlement.objects.create(user=self.user,product=self.product)
+            with override_settings(R2_BUCKET_NAME="test"), patch("django.db.models.fields.files.FieldFile.url",new_callable=PropertyMock,return_value="https://example.com/game.zip"):
+                response = self.client.get("/api/library/download/paid-order-game/")
+                self.assertEqual(response.json()["url"],"https://example.com/game.zip")
