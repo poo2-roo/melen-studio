@@ -19,6 +19,7 @@ Dans un premier terminal
 ~~~powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .\.venv\Scripts\python.exe backend/manage.py migrate
 .\.venv\Scripts\python.exe backend/manage.py seed_store
 .\.venv\Scripts\python.exe backend/manage.py runserver
@@ -64,19 +65,25 @@ Le dashboard propose **Fichiers et versions**. Une version associe un produit, u
 
 ### Configuration
 
-Créer un bucket R2, puis fournir les paramètres du bucket et les identifiants S3 R2 dans l’environnement du processus Django. Exemple PowerShell avec valeurs à remplacer
+Créer un bucket R2 et une clé API S3 avec accès lecture/écriture au bucket. Copier `.env.example` en `.env`, puis renseigner ces paramètres dans `.env` à la racine du projet. Django charge ce fichier au démarrage; les variables déjà définies dans l’environnement restent prioritaires. Ne jamais committer `.env` ni placer les clés dans le frontend.
 
-~~~powershell
-$env:R2_ACCOUNT_ID="VOTRE_ACCOUNT_ID"
-$env:R2_ACCESS_KEY_ID="VOTRE_ACCESS_KEY_ID"
-$env:R2_SECRET_ACCESS_KEY="VOTRE_SECRET_ACCESS_KEY"
-$env:R2_BUCKET_NAME="melen-games"
-python -m pip install -r backend/requirements.txt
-python backend/manage.py migrate
-python backend/manage.py runserver
+~~~dotenv
+R2_ACCOUNT_ID=VOTRE_ACCOUNT_ID
+R2_ACCESS_KEY_ID=VOTRE_ACCESS_KEY_ID
+R2_SECRET_ACCESS_KEY=VOTRE_SECRET_ACCESS_KEY
+R2_BUCKET_NAME=melen-games
 ~~~
 
-Utiliser le même terminal que pour DATABASE_URL si Django doit utiliser Supabase. Les identifiants ne doivent pas être ajoutés au frontend ou au dépôt. Sans R2_BUCKET_NAME, les fichiers sont stockés dans backend/uploads pour le développement.
+Depuis la racine du dépôt, vérifier l’accès avant de lancer Django
+
+~~~powershell
+.\.venv\Scripts\python.exe backend/manage.py check
+.\.venv\Scripts\python.exe backend/manage.py check_r2
+.\.venv\Scripts\python.exe backend/manage.py migrate
+.\.venv\Scripts\python.exe backend/manage.py runserver
+~~~
+
+La commande `check_r2` vérifie l’accès au bucket sans afficher les clés. Si aucune variable R2 n’est renseignée, le stockage local est utilisé; si la configuration est partielle, Django s’arrête avec la liste des variables manquantes plutôt que d’enregistrer les fichiers au mauvais endroit.
 
 Les fichiers sont rangés sous releases/<produit>/<édition>/<plateforme>/<version>/. Tous les types de produits utilisent le bucket configuré. Les fichiers locaux existants ne sont pas transférés automatiquement lors du passage à R2.
 

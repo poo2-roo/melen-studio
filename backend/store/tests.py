@@ -161,6 +161,49 @@ class CommunityTests(TestCase):
             self.assertEqual(self.client.get(url).json()["comments"],[])
 
 class CoverAndR2Tests(TestCase):
+    def test_r2_connection_check_uses_configured_bucket(self):
+        from io import StringIO
+        from unittest.mock import Mock, patch
+        from django.core.management import call_command
+        from django.test import override_settings
+
+        storage = Mock()
+        with override_settings(R2_BUCKET_NAME="test-bucket"), patch(
+            "store.management.commands.check_r2.storages"
+        ) as configured_storages:
+            configured_storages.__getitem__.return_value = storage
+            output = StringIO()
+            call_command("check_r2", stdout=output)
+
+        storage.bucket.meta.client.head_bucket.assert_called_once_with(Bucket="test-bucket")
+        self.assertIn("Connexion R2 réussie", output.getvalue())
+
+    def test_r2_connection_check_reports_unconfigured_storage(self):
+        from django.core.management import call_command, CommandError
+        from django.test import override_settings
+
+        with override_settings(R2_BUCKET_NAME=""):
+            with self.assertRaisesMessage(CommandError, "R2 n’est pas configuré"):
+                call_command("check_r2")
+
+    def test_r2_connection_check_reports_access_errors(self):
+        from unittest.mock import Mock, patch
+        from botocore.exceptions import ClientError
+        from django.core.management import call_command, CommandError
+        from django.test import override_settings
+
+        storage = Mock()
+        storage.bucket.meta.client.head_bucket.side_effect = ClientError(
+            {"Error": {"Code": "AccessDenied", "Message": "Access denied"}},
+            "HeadBucket",
+        )
+        with override_settings(R2_BUCKET_NAME="test-bucket"), patch(
+            "store.management.commands.check_r2.storages"
+        ) as configured_storages:
+            configured_storages.__getitem__.return_value = storage
+            with self.assertRaisesMessage(CommandError, "AccessDenied"):
+                call_command("check_r2")
+
     def test_cover_reference_can_be_associated(self):
         from unittest.mock import Mock, patch
         from django.test import override_settings
@@ -209,3 +252,25 @@ class CoverAndR2Tests(TestCase):
             self.assertEqual(response.status_code,200)
             self.assertEqual(b"".join(response.streaming_content),b"demo")
             response.close()
+
+class FreeGameDownloadTests(TestCase):
+    def test_free_game_download_and_paid_game_unavailable(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import FileSystemStorage
+        from django.test import override_settings
+        from .models import ProductRelease
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as folder, \
+             override_settings(R2_BUCKET_NAME=""), \
+             patch.object(ProductRelease._meta.get_field("file"), "storage", FileSystemStorage(location=folder)):
+            game = Product.objects.create(slug="free-game",title="Free",kind="Jeu",category="FPS",description="Test",price=0,published=True)
+            ProductRelease.objects.create(product=game,version="1.0",channel="full",file=ContentFile(b"game",name="game.zip"),published=True)
+            response = self.client.get("/api/games/free-game/download/")
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(b"".join(response.streaming_content),b"game")
+            response.close()
+            game.price = 10
+            game.save()
+            self.assertEqual(self.client.get("/api/games/free-game/download/").status_code,404)

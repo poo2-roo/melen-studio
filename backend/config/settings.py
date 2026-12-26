@@ -1,6 +1,11 @@
 from pathlib import Path
 import os
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = BASE_DIR.parent
+load_dotenv(PROJECT_ROOT / ".env")
+
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "local-development-only")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -44,10 +49,11 @@ CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"
 # Product releases use R2 when a bucket is configured, and local storage otherwise.
 MEDIA_ROOT = BASE_DIR / "uploads"
 MEDIA_URL = "/uploads/"
-R2_BUCKET_NAME = os.environ.get("R2_BUCKET_NAME", "")
-if R2_BUCKET_NAME:
-    required = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
-    missing = [name for name in required if not os.environ.get(name)]
+R2_VARIABLES = ("R2_BUCKET_NAME", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
+r2_config = {name: os.environ.get(name, "").strip() for name in R2_VARIABLES}
+R2_BUCKET_NAME = r2_config["R2_BUCKET_NAME"]
+if any(r2_config.values()):
+    missing = [name for name, value in r2_config.items() if not value]
     if missing:
         from django.core.exceptions import ImproperlyConfigured
         raise ImproperlyConfigured("Variables R2 manquantes : " + ", ".join(missing))
@@ -55,9 +61,9 @@ if R2_BUCKET_NAME:
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
             "bucket_name": R2_BUCKET_NAME,
-            "endpoint_url": "https://" + os.environ["R2_ACCOUNT_ID"] + ".r2.cloudflarestorage.com",
-            "access_key": os.environ["R2_ACCESS_KEY_ID"],
-            "secret_key": os.environ["R2_SECRET_ACCESS_KEY"],
+            "endpoint_url": "https://" + r2_config["R2_ACCOUNT_ID"] + ".r2.cloudflarestorage.com",
+            "access_key": r2_config["R2_ACCESS_KEY_ID"],
+            "secret_key": r2_config["R2_SECRET_ACCESS_KEY"],
             "region_name": "auto",
             "default_acl": None,
             "file_overwrite": False,
