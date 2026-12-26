@@ -11,6 +11,47 @@ class CatalogTests(TestCase):
     def test_catalog_is_read_only(self):
         self.assertEqual(self.client.post("/api/catalog/").status_code,405)
 
+class DeploymentSettingsTests(TestCase):
+    def test_vercel_deployment_hosts_are_allowed(self):
+        from config.settings import allowed_hosts_from_environment
+
+        hosts = allowed_hosts_from_environment({
+            "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1",
+            "VERCEL_URL": "melen-backend-preview.vercel.app",
+            "VERCEL_BRANCH_URL": "https://melen-backend-git-main.vercel.app/",
+            "VERCEL_PROJECT_PRODUCTION_URL": "melen-backend.vercel.app",
+        })
+
+        self.assertEqual(hosts, [
+            "localhost",
+            "127.0.0.1",
+            "melen-backend-preview.vercel.app",
+            "melen-backend-git-main.vercel.app",
+            "melen-backend.vercel.app",
+        ])
+
+    def test_debug_is_disabled_on_vercel_even_if_explicitly_enabled(self):
+        from config.settings import debug_enabled_from_environment
+
+        self.assertFalse(debug_enabled_from_environment({"VERCEL": "1"}))
+        self.assertFalse(debug_enabled_from_environment({"VERCEL": "1", "DJANGO_DEBUG": "1"}))
+        self.assertTrue(debug_enabled_from_environment({}))
+        self.assertFalse(debug_enabled_from_environment({"DJANGO_DEBUG": "0"}))
+
+    def test_production_root_does_not_redirect_to_localhost_without_storefront_url(self):
+        import os
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        with patch.dict(os.environ, {"STOREFRONT_URL": ""}), override_settings(
+            DEBUG=False,
+            ALLOWED_HOSTS=["melen-backend.vercel.app"],
+        ):
+            response = self.client.get("/", HTTP_HOST="melen-backend.vercel.app")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"service": "Melen Studio API", "status": "ok"})
+
 class DashboardTests(TestCase):
     def test_dashboard_shows_library_and_comment_activity(self):
         from django.contrib.auth import get_user_model

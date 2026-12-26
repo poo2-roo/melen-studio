@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -7,8 +8,31 @@ PROJECT_ROOT = BASE_DIR.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "local-development-only")
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+
+
+def debug_enabled_from_environment(environ):
+    return environ.get("DJANGO_DEBUG", "1") == "1" and environ.get("VERCEL") != "1"
+
+
+DEBUG = debug_enabled_from_environment(os.environ)
+
+
+def allowed_hosts_from_environment(environ):
+    hosts = [
+        host.strip().lower()
+        for host in environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+        if host.strip()
+    ]
+    for name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+        value = environ.get(name, "").strip()
+        if value:
+            host = urlsplit(value if "://" in value else "//" + value).hostname
+            if host:
+                hosts.append(host.lower())
+    return list(dict.fromkeys(hosts))
+
+
+ALLOWED_HOSTS = allowed_hosts_from_environment(os.environ)
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles", "store",

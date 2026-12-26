@@ -40,6 +40,8 @@ Fournir l’URL PostgreSQL du projet dans la variable d’environnement DATABASE
 
 Les variables DJANGO_API_URL et NEXT_PUBLIC_DJANGO_ADMIN_URL permettent d’adapter les adresses du serveur Django et de son administration. Le frontend utilise les exemples locaux lorsque l’API est indisponible.
 
+Sur Vercel, Django ajoute automatiquement `VERCEL_URL`, `VERCEL_BRANCH_URL` et `VERCEL_PROJECT_PRODUCTION_URL` à `ALLOWED_HOSTS`, et `DEBUG` est toujours désactivé. Pour un domaine personnalisé, ajoutez son nom d’hôte à `DJANGO_ALLOWED_HOSTS` (n’incluez ni protocole ni chemin). Définissez également `DJANGO_SECRET_KEY` et `STOREFRONT_URL` dans les variables d’environnement Vercel. Si `STOREFRONT_URL` est absent, la racine de l’API affiche un état de santé plutôt que de rediriger vers localhost.
+
 ## État des intégrations
 
 Le panier, les favoris et les acquisitions simulées sont conservés dans le navigateur. Ils ne constituent pas des commandes réelles enregistrées dans Django. Le mini-jeu est un prototype générique destiné à illustrer le bouton de test. Aucun fichier de jeu ou d’asset commercial n’est fourni.

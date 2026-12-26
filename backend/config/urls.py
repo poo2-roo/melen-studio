@@ -1,8 +1,10 @@
-from django.contrib import admin
-from django.urls import path
-from django.shortcuts import redirect
 import os
+
 from django.conf import settings
+from django.contrib import admin
+from django.http import JsonResponse
+from django.shortcuts import redirect
+from django.urls import path
 from django.views.static import serve
 from store.community_views import profile_view, update_profile, comments_view, comment_submit
 from store.views import catalog
@@ -11,7 +13,12 @@ from store.order_views import orders_view, create_order, owned_download_link
 from store.downloads import download_demo, download_free_game
 from store.auth_views import confirm_2fa, disable_2fa, login, logout, me, refresh, register, setup_2fa, verify_2fa
 def storefront_home(request):
-    return redirect(os.environ.get("STOREFRONT_URL", "http://localhost:3000/"))
+    storefront_url = os.environ.get("STOREFRONT_URL", "").strip()
+    if storefront_url:
+        return redirect(storefront_url)
+    if settings.DEBUG:
+        return redirect("http://localhost:3000/")
+    return JsonResponse({"service": "Melen Studio API", "status": "ok"})
 
 urlpatterns = [
     path("", storefront_home, name="storefront-home"),
