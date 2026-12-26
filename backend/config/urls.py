@@ -1,0 +1,27 @@
+from django.contrib import admin
+from django.urls import path
+from django.conf import settings
+from django.views.static import serve
+from store.community_views import profile_view, update_profile, comments_view, comment_submit
+from store.views import catalog
+from store.auth_views import confirm_2fa, disable_2fa, login, logout, me, refresh, register, setup_2fa, verify_2fa
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/community/profile/", profile_view),
+    path("api/community/profile/update/", update_profile),
+    path("api/community/games/comments/submit/", comment_submit),
+    path("api/community/games/<slug:slug>/comments/", comments_view),
+    path("api/catalog/", catalog),
+    path("api/auth/register/", register),
+    path("api/auth/login/", login),
+    path("api/auth/verify/", verify_2fa),
+    path("api/auth/refresh/", refresh),
+    path("api/auth/logout/", logout),
+    path("api/auth/me/", me),
+    path("api/auth/2fa/setup/", setup_2fa),
+    path("api/auth/2fa/confirm/", confirm_2fa),
+    path("api/auth/2fa/disable/", disable_2fa),
+]
+
+if settings.DEBUG:
+    urlpatterns += [path("media/<path:path>", serve, {"document_root": settings.BASE_DIR / "public_media"})]

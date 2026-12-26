@@ -43,7 +43,7 @@ Les variables DJANGO_API_URL et NEXT_PUBLIC_DJANGO_ADMIN_URL permettent d’adap
 
 Le panier, les favoris et les acquisitions simulées sont conservés dans le navigateur. Ils ne constituent pas des commandes réelles enregistrées dans Django. Le mini-jeu est un prototype générique destiné à illustrer le bouton de test. Aucun fichier de jeu ou d’asset commercial n’est fourni.
 
-La double authentification et le paiement réel SASPay restent à intégrer. Plusieurs services portent le nom SASPay. Il faut confirmer le prestataire retenu et disposer de son accès marchand et de sa documentation contractuelle. Le paiement de démonstration ne contacte aucun prestataire. Le modèle de données Django prépare les entités de commande et de possession.
+La connexion joueur utilise des jetons JWT (accès 15 minutes, rafraîchissement 14 jours, rotation à chaque renouvellement). La double authentification TOTP s’active depuis l’espace joueur : QR code, code à 6 chiffres, puis 8 codes de secours à usage unique. Le paiement réel SASPay reste à intégrer. Plusieurs services portent le nom SASPay. Il faut confirmer le prestataire retenu et disposer de son accès marchand et de sa documentation contractuelle. Le paiement de démonstration ne contacte aucun prestataire. Le modèle de données Django prépare les entités de commande et de possession.
 
 Documentation consultée pour SasaPay Kenya, à confirmer selon le prestataire choisi https://docs.sasapay.app/docs/getting-started?country=ke
 
@@ -57,3 +57,47 @@ npm run build
 
 Les couvertures vectorielles sont générées localement par generate_art.py. Les données initiales se trouvent dans frontend/lib/catalog.json.
 "# melen-studio" 
+
+## Fichiers et versions Cloudflare R2
+
+Le dashboard propose **Fichiers et versions**. Une version associe un produit, un numéro, une édition (complète ou démo), une plateforme et un fichier. Elle peut également être ajoutée depuis la fiche du produit.
+
+### Configuration
+
+Créer un bucket R2, puis fournir les paramètres du bucket et les identifiants S3 R2 dans l’environnement du processus Django. Exemple PowerShell avec valeurs à remplacer
+
+~~~powershell
+$env:R2_ACCOUNT_ID="VOTRE_ACCOUNT_ID"
+$env:R2_ACCESS_KEY_ID="VOTRE_ACCESS_KEY_ID"
+$env:R2_SECRET_ACCESS_KEY="VOTRE_SECRET_ACCESS_KEY"
+$env:R2_BUCKET_NAME="melen-games"
+python -m pip install -r backend/requirements.txt
+python backend/manage.py migrate
+python backend/manage.py runserver
+~~~
+
+Utiliser le même terminal que pour DATABASE_URL si Django doit utiliser Supabase. Les identifiants ne doivent pas être ajoutés au frontend ou au dépôt. Sans R2_BUCKET_NAME, les fichiers sont stockés dans backend/uploads pour le développement.
+
+Les fichiers sont rangés sous releases/<produit>/<édition>/<plateforme>/<version>/. Tous les types de produits utilisent le bucket configuré. Les fichiers locaux existants ne sont pas transférés automatiquement lors du passage à R2.
+
+### Utilisation
+
+Dans l’administration Django, ouvrir **Fichiers et versions**, puis ajouter une version et sélectionner le fichier. Le téléchargement depuis la bibliothèque des acheteurs reste à relier au parcours de commande réel. Le champ Publié décrit l’état de la version dans l’administration.
+
+Les fichiers passent actuellement par Django lors de l’envoi depuis le formulaire. Pour de très gros jeux, un envoi direct multipart vers R2 et une configuration adaptée de l’hébergement seront nécessaires.
+
+## Profils et commentaires
+
+Depuis **Mon compte**, un joueur connecté peut modifier son nom et remplacer sa photo de profil. Les photos sont redimensionnées en WebP, avec une limite de 3 Mo à l’envoi. Si R2 est configuré, elles utilisent le bucket du projet sous le préfixe avatars/. Sinon elles sont conservées dans backend/public_media.
+
+Les fiches de jeux affichent les commentaires. Un joueur connecté peut publier, modifier ou supprimer son commentaire. Un commentaire est associé à chaque couple joueur/jeu. Le dashboard Django permet de masquer les commentaires via **Commentaires**.
+
+Après mise à jour, lancer les commandes dans le terminal où DATABASE_URL et les paramètres R2 sont définis.
+
+~~~powershell
+python -m pip install -r backend/requirements.txt
+python backend/manage.py migrate
+python backend/manage.py runserver
+~~~
+
+Relancer aussi Next.js avec npm run dev. En production, les médias locaux doivent être servis par l’hébergement si R2 est absent.

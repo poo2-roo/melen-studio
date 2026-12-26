@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{{ title }} | Melen Studio{% endblock %}
+{% block dark-mode-vars %}{% endblock %}
+{% block extrastyle %}<link rel="stylesheet" href="{% static 'melen/admin.css' %}">{% endblock %}
+{% block branding %}
+<div class="studio-brand"><img src="{% static 'melen/symbol.png' %}" alt=""><div><strong>MELEN STUDIO</strong><small>Console de gestion</small></div></div>
+{% endblock %}
+{% block usertools %}
+{% if has_permission %}<div class="studio-user"><span class="user-initial">{{ user.get_username|first|upper }}</span><span>{{ user.get_short_name|default:user.get_username }}</span><form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">Déconnexion</button></form></div>{% endif %}
+{% endblock %}
+{% block nav-sidebar %}
+<aside class="studio-sidebar">
+ <div class="studio-nav-label">ESPACE DE GESTION</div>
+ <a class="studio-nav {% if request.resolver_match.url_name == 'index' %}is-active{% endif %}" href="{% url 'admin:index' %}"><span>▦</span> Tableau de bord</a>
+ {% if perms.store.view_product %}<a class="studio-nav {% if 'product' in request.resolver_match.url_name %}is-active{% endif %}" href="{% url 'admin:store_product_changelist' %}"><span>◇</span> Catalogue</a>{% endif %}
+ {% if perms.store.view_productrelease %}<a class="studio-nav {% if 'productrelease' in request.resolver_match.url_name %}is-active{% endif %}" href="{% url 'admin:store_productrelease_changelist' %}"><span>▧</span> Fichiers et versions</a>{% endif %}
+ {% if perms.store.view_order %}<a class="studio-nav {% if 'order' in request.resolver_match.url_name %}is-active{% endif %}" href="{% url 'admin:store_order_changelist' %}"><span>▤</span> Commandes</a>{% endif %}
+ {% if perms.store.view_donation %}<a class="studio-nav {% if 'donation' in request.resolver_match.url_name %}is-active{% endif %}" href="{% url 'admin:store_donation_changelist' %}"><span>♡</span> Donations</a>{% endif %}
+ {% if perms.store.view_gamecomment %}<a class="studio-nav" href="{% url 'admin:store_gamecomment_changelist' %}"><span>▤</span> Commentaires</a>{% endif %}
+ {% if perms.store.view_entitlement %}<a class="studio-nav {% if 'entitlement' in request.resolver_match.url_name %}is-active{% endif %}" href="{% url 'admin:store_entitlement_changelist' %}"><span>▣</span> Bibliothèques</a>{% endif %}
+ {% if perms.auth.view_user %}<div class="studio-nav-label studio-nav-secondary">CONFIGURATION</div><a class="studio-nav" href="{% url 'admin:auth_user_changelist' %}"><span>♙</span> Utilisateurs</a>{% endif %}
+ <div class="studio-side-caption">MELEN STUDIO <span>Console administrateur</span></div>
+</aside>
+{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Console Melen Studio</a>{% if title and request.resolver_match.url_name != 'index' %} <span> / </span> {{ title }}{% endif %}</div>
+{% endblock %}
+{% block footer %}<div class="studio-footer">Melen Studio · Console de gestion</div>{% endblock %}

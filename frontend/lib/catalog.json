@@ -1,0 +1,64 @@
+[
+  {
+    "id": "ashen",
+    "title": "Ashen Frontier",
+    "kind": "Jeu",
+    "category": "Action · Aventure",
+    "price": 19.99,
+    "art": "ember",
+    "description": "Explorez des terres oubliées, entre sommets rougeoyants et vallées sauvages. Une aventure immersive signée Melen Studio.",
+    "badge": "À la une",
+    "rating": "4,8"
+  },
+  {
+    "id": "wild",
+    "title": "Wildwood Tales",
+    "kind": "Jeu",
+    "category": "Exploration · Indie",
+    "price": 0,
+    "art": "verdant",
+    "description": "Une escapade paisible dans une forêt mystérieuse, à découvrir librement.",
+    "badge": "Gratuit",
+    "rating": "4,6"
+  },
+  {
+    "id": "orbit",
+    "title": "Neon Orbit",
+    "kind": "Jeu",
+    "category": "Science-fiction · Arcade",
+    "price": 14.99,
+    "art": "orbit",
+    "description": "Traversez des mondes synthétiques dans une aventure arcade futuriste.",
+    "rating": "4,7"
+  },
+  {
+    "id": "frost",
+    "title": "Frostbound",
+    "kind": "Jeu",
+    "category": "Survie · Aventure",
+    "price": 24.99,
+    "art": "frost",
+    "description": "Survivez dans les paysages glacés d’un monde hostile.",
+    "rating": "4,5"
+  },
+  {
+    "id": "terrain",
+    "title": "Terrain Sculpt Kit",
+    "kind": "Asset",
+    "category": "Plugin · Environnements",
+    "price": 12.99,
+    "art": "moss",
+    "description": "Un ensemble d’outils pour créer rapidement des terrains stylisés.",
+    "rating": "4,9"
+  },
+  {
+    "id": "desert",
+    "title": "Desert Horizons",
+    "kind": "Asset",
+    "category": "Modèles 3D · Décors",
+    "price": 9.99,
+    "art": "dune",
+    "description": "Une collection de décors désertiques pour vos projets créatifs.",
+    "rating": "4,7"
+  }
+]

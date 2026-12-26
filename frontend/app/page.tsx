@@ -1,0 +1,91 @@
+"use client";
+import {useEffect,useState} from "react";
+import Demo from "../components/Demo";
+import Account from "../components/Account";
+import GameComments from "../components/GameComments";
+import {Player,restoreSession,withAccess} from "../lib/auth";
+import {products as seed,Product,money} from "../lib/products";
+type IconName = "compass"|"game"|"box"|"library"|"heart"|"search"|"cart"|"user"|"chevron"|"left"|"right"|"play"|"star"|"grid"|"spark"|"settings"|"close"|"check"|"plus"|"chart"|"menu"|"download"|"shield";
+const paths:Record<IconName,React.ReactNode>={
+compass:<><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></>,
+game:<><path d="M7 8h10c3 0 4 4 5 8s-2 5-4 3l-3-3H9l-3 3c-2 2-5 1-4-3s2-8 5-8Z"/><path d="M7 11v5m-2.5-2.5h5m6-1h.1m2.9 2h.1"/></>,
+box:<><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v9l9 5 9-5V8m-9 5v9"/></>,
+library:<><rect x="3" y="4" width="4" height="16" rx="1"/><path d="M10 4h4v16h-4zm7 1 3-1 3 15-4 1z"/></>,
+heart:<path d="M20.5 8.5c0 4.5-8.5 11-8.5 11s-8.5-6.5-8.5-11a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2Z"/>,
+search:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,
+cart:<><path d="M2 4h3l3 12h11l3-9H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
+user:<><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8"/></>,
+chevron:<path d="m7 10 5 5 5-5"/>,left:<path d="m15 6-6 6 6 6"/>,right:<path d="m9 6 6 6-6 6"/>,
+play:<path d="m8 5 12 7-12 7Z"/>,star:<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>,
+grid:<><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
+spark:<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>,
+settings:<><circle cx="12" cy="12" r="4"/><path d="m10 3-1 3-3 1-2 3 2 3-1 3 3 3 3-1 3 2 3-2 2-3 2-2-1-4-3-1-2-4Z"/></>,
+close:<path d="m6 6 12 12M18 6 6 18"/>,check:<path d="m4 12 5 5L20 6"/>,plus:<path d="M12 4v16M4 12h16"/>,
+chart:<><path d="M3 3v18h18M7 16l4-5 4 2 6-8"/></>,menu:<path d="M3 6h18M3 12h18M3 18h18"/>,
+download:<><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></>,shield:<path d="m12 2 9 4v6c0 5-5 9-9 11-4-2-9-6-9-11V6Z"/>
+};
+function Icon({name,size=20}:{name:IconName;size?:number}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{paths[name]}</svg>}
+type View="Découvrir"|"Jeux"|"Assets"|"Bibliothèque"|"Favoris"|"Administration";
+const nav:[View,IconName][]=[["Découvrir","compass"],["Jeux","game"],["Assets","box"],["Bibliothèque","library"],["Favoris","heart"]];
+const featured=["ashen","wild","orbit"];
+export default function Store(){
+ const [view,setView]=useState<View>("Découvrir"),[items,setItems]=useState<Product[]>(seed),[slide,setSlide]=useState(0),[tab,setTab]=useState("Tout"),[query,setQuery]=useState(""),[cart,setCart]=useState<string[]>([]),[owned,setOwned]=useState<string[]>([]),[fav,setFav]=useState<string[]>([]),[modal,setModal]=useState<"cart"|"donate"|"account"|"detail"|"demo"|null>(null),[selected,setSelected]=useState<Product>(seed[0]),[notice,setNotice]=useState(""),[amount,setAmount]=useState(10),[menu,setMenu]=useState(false),[ready,setReady]=useState(false),[player,setPlayer]=useState<Player|null>(null);
+ useEffect(()=>{try{const data=JSON.parse(localStorage.getItem("riftforge")||"{}");setCart(data.cart||[]);setOwned(data.owned||[]);setFav(data.fav||[])}catch{} setReady(true); restoreSession().then(setPlayer);
+ fetch("/api/catalog").then(r=>r.ok?r.json():null).then(d=>{if(Array.isArray(d))setItems(d)}).catch(()=>{});},[]);
+ useEffect(()=>{
+  if(!player?.email)return;
+  let active=true;
+  withAccess("/api/community/profile","GET").then(r=>{
+   if(active&&r.ok){
+    const avatar=typeof r.data.avatar==="string"?r.data.avatar:null;
+    const name=typeof r.data.name==="string"?r.data.name:player.name;
+    setPlayer(current=>current&&current.email===player.email?{...current,name,avatar}:current);
+   }
+  }).catch(()=>{});
+  return()=>{active=false};
+ },[player?.email]);
+ useEffect(()=>{if(ready)localStorage.setItem("riftforge",JSON.stringify({cart,owned,fav}))},[cart,owned,fav,ready]);
+ useEffect(()=>{if(notice){const t=setTimeout(()=>setNotice(""),3200);return()=>clearTimeout(t)}},[notice]);
+ const go=(v:View)=>{setView(v);setQuery("");setTab("Tout");setMenu(false)};
+ const add=(p:Product)=>{if(owned.includes(p.id)){go("Bibliothèque");setModal(null);return}if(p.price===0){setOwned([...owned,p.id]);setNotice("Ajouté à votre bibliothèque");setModal(null)}else{setCart([...new Set([...cart,p.id])]);setNotice("Ajouté au panier")}};
+ const toggle=(id:string)=>setFav(f=>f.includes(id)?f.filter(x=>x!==id):[...f,id]);
+ const hero=items.find(p=>p.id===featured[slide])||items[0]||seed[0];
+ const open=(p:Product)=>{setSelected(p);setModal("detail")};
+ const filtered=items.filter(p=>(view!=="Jeux"||p.kind==="Jeu")&&(view!=="Assets"||p.kind==="Asset")&&(view!=="Bibliothèque"||owned.includes(p.id))&&(view!=="Favoris"||fav.includes(p.id))&&(tab==="Tout"||p.kind===(tab==="Jeux"?"Jeu":"Asset"))&&[p.title,p.category,p.kind].join(" ").toLowerCase().includes(query.toLowerCase()));
+ const shown=view==="Découvrir"&&!query&&tab==="Tout"?filtered.filter(p=>p.id!==hero.id&&p.kind==="Jeu").concat(filtered.filter(p=>p.kind==="Asset")):filtered;
+ const total=items.filter(p=>cart.includes(p.id)).reduce((s,p)=>s+p.price,0);
+ return <div className="shell">
+ <aside className={menu?"sidebar visible":"sidebar"}>
+ <div className="brand"><div className="brandmark"><img src="/brand/melen-symbol.png" alt=""/></div><div>MELEN STUDIO<small>INDEPENDENT STUDIO</small></div></div>
+ <div className="side-label">ESPACE JOUEUR</div>
+ <nav>{nav.map(([v,i])=><button key={v} className={view===v?"nav active":"nav"} onClick={()=>go(v)}><Icon name={i}/>{v}{v==="Favoris"&&fav.length>0&&<span className="count">{fav.length}</span>}</button>)}</nav>
+ <div className="side-label manage-label">STUDIO</div>
+ <a className="nav admin-nav-link" href={process.env.NEXT_PUBLIC_DJANGO_ADMIN_URL || "http://127.0.0.1:8000/admin/"}><Icon name="chart"/>Administration</a>
+ <div className="side-bottom"><div className="support"><div className="support-icon"><Icon name="heart" size={21}/></div><strong>Soutenir le studio</strong><p>Contribuez aux prochains univers indépendants.</p><button onClick={()=>setModal("donate")}>Faire un don <Icon name="right" size={15}/></button></div><div className="side-foot"><span className="online"/> Studio indépendant</div></div>
+ </aside>
+ <main>
+ <header className="topbar"><button className="mobile-menu iconbtn" onClick={()=>setMenu(!menu)} aria-label="Menu"><Icon name="menu"/></button><div className="search"><Icon name="search" size={19}/><input value={query} onChange={e=>{setQuery(e.target.value);if(view==="Administration")setView("Découvrir")}} placeholder="Rechercher un jeu, un asset..." aria-label="Rechercher"/><kbd>⌕</kbd></div><div className="top-actions"><button className="iconbtn cartbtn" onClick={()=>setModal("cart")} aria-label="Panier"><Icon name="cart"/>{cart.length>0&&<span>{cart.length}</span>}</button><div className="divider"/><button className="profile" onClick={()=>setModal("account")}><span className="avatar">{player?.avatar?<img src={player.avatar} alt=""/>:<Icon name="user" size={18}/>}</span><span>{player?player.name:"Mon compte"}</span><Icon name="chevron" size={15}/></button></div></header>
+ <div className="content">
+ {view==="Administration"?<><div className="eyebrow"><Icon name="chart" size={15}/> GESTION DU STUDIO</div><h1>Administration</h1><p className="lead">Aperçu du catalogue et des activités de la boutique.</p><div className="stats"><div><small>Produits</small><b>{items.length}</b></div><div><small>Jeux</small><b>{items.filter(p=>p.kind==="Jeu").length}</b></div><div><small>Assets</small><b>{items.filter(p=>p.kind==="Asset").length}</b></div></div><section className="admin-panel"><h2>Catalogue</h2><p className="lead">Gérez les produits, commandes et dons dans l’administration Django.</p><a className="primary admin-link" href={process.env.NEXT_PUBLIC_DJANGO_ADMIN_URL || "http://127.0.0.1:8000/admin/"} target="_blank" rel="noreferrer">Ouvrir l’administration Django <Icon name="right" size={16}/></a>{items.map(p=><div className="admin-row" key={p.id}><span>{p.title}</span><small>{p.kind}</small><b>{money(p.price)}</b></div>)}</section></>:<>
+ <div className="page-head"><div><div className="eyebrow"><span className="eyeline"/> BOUTIQUE DU STUDIO</div><h1>{view==="Découvrir"?"Découvrez Melen Studio":view}</h1><p className="lead">{view==="Découvrir"?"Jeux indépendants et outils créatifs, réunis au même endroit.":view==="Bibliothèque"?"Retrouvez les produits de votre collection.":view==="Favoris"?"Vos découvertes enregistrées.":view==="Jeux"?"Explorez les univers du studio.":"Des ressources pour vos projets créatifs."}</p></div></div>
+ {view==="Découvrir"&&!query&&items.length>0&&<section className="hero" style={{backgroundImage:`url(/art/${hero.art}.svg)`}}>
+ <div className="hero-shade"/>{hero.id==="ashen"&&<img className="traveler" src="/art/traveler.svg" alt=""/>}
+ <div className="hero-copy"><div className="feature-tag"><Icon name="spark" size={14}/> SÉLECTION DU STUDIO</div><h2>{hero.title}</h2><div className="hero-cat">{hero.category} <span>·</span> PC</div><p>{hero.description}</p><div className="hero-buttons"><button className="primary" onClick={()=>open(hero)}><Icon name="play" size={17}/> Découvrir le jeu</button><button className="outline" onClick={()=>add(hero)}><Icon name={hero.price===0?"download":"cart"} size={17}/>{hero.price===0?"Obtenir":money(hero.price)}</button></div></div>
+ <div className="slide-controls"><div className="dots">{featured.map((id,i)=><button aria-label={"Sélection "+(i+1)} className={i===slide?"current":""} onClick={()=>setSlide(i)} key={id}/>)}</div><button aria-label="Précédent" onClick={()=>setSlide((slide+2)%3)}><Icon name="left" size={16}/></button><button aria-label="Suivant" onClick={()=>setSlide((slide+1)%3)}><Icon name="right" size={16}/></button></div>
+ </section>}
+ <section className="catalog"><div className="catalog-head"><div><div className="section-kicker"><Icon name="grid" size={14}/> CATALOGUE</div><h2>{query?"Résultats de recherche":view==="Découvrir"?"À explorer":view==="Bibliothèque"?"Mes produits":view==="Favoris"?"Mes favoris":"Tous les produits"}</h2></div>
+ {view==="Découvrir"&&<div className="tabs">{["Tout","Jeux","Assets"].map(t=><button className={tab===t?"selected":""} key={t} onClick={()=>setTab(t)}>{t}</button>)}</div>}</div>
+ {shown.length===0?<div className="empty">Aucun produit à afficher.</div>:<div className="cards">{shown.map(p=><article className="card" key={p.id}><div className="cover" style={{backgroundImage:`url(/art/${p.art}.svg)`}}><button className="cover-open" aria-label={"Découvrir "+p.title} onClick={()=>open(p)}/><span className="kind"><Icon name={p.kind==="Jeu"?"game":"box"} size={13}/> {p.kind}</span><button className={fav.includes(p.id)?"fav filled":"fav"} aria-label="Favori" onClick={()=>toggle(p.id)}><Icon name="heart" size={16}/></button></div><div className="card-body"><div className="card-cat">{p.category}</div><button className="card-title" onClick={()=>open(p)}>{p.title}</button><div className="card-foot"><span className={p.price===0?"free":"price"}>{owned.includes(p.id)?"Possédé":money(p.price)}</span><span className="rating"><Icon name="star" size={14}/> {p.rating}</span></div></div></article>)}</div>}
+ </section></>}
+ <footer>© 2026 Melen Studio Studio <span>·</span> Créé pour les passionnés</footer>
+ </div></main>
+ {notice&&<div className="toast"><Icon name="check" size={18}/> {notice}</div>}
+ {modal&&<div className="overlay" onClick={()=>setModal(null)}><div className="dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setModal(null)} aria-label="Fermer"><Icon name="close"/></button>
+ {modal==="detail"&&<><div className="detail-art" style={{backgroundImage:`url(/art/${selected.art}.svg)`}}/><div className="dialog-content"><div className="section-kicker">{selected.category}</div><h2>{selected.title}</h2><p>{selected.description}</p>{selected.releases&&selected.releases.length>0&&<div className="release-list"><strong>Versions disponibles</strong>{selected.releases.map((r,i)=><div key={i}><span>{r.version} · {r.channel==="demo"?"Démo":"Version complète"}</span><small>{({windows:"Windows",linux:"Linux",mac:"macOS",universal:"Multiplateforme",other:"Autre"} as Record<string,string>)[r.platform]||r.platform}</small>{r.notes&&<p>{r.notes}</p>}</div>)}</div>}{selected.kind==="Jeu"&&<button className="outline demo-button" onClick={()=>setModal("demo")}><Icon name="play" size={17}/> Tester la démo</button>}<button className="primary" onClick={()=>add(selected)}><Icon name="cart" size={17}/> {owned.includes(selected.id)?"Voir ma bibliothèque":selected.price===0?"Obtenir gratuitement":"Ajouter au panier · "+money(selected.price)}</button>{selected.kind==="Jeu"&&<GameComments key={selected.id} slug={selected.id} player={player} onLogin={()=>setModal("account")}/>}</div></>}
+ {modal==="demo"&&<div className="dialog-content"><h2>Démo interactive</h2><Demo/></div>}
+ {modal==="cart"&&<div className="dialog-content"><h2>Votre panier</h2>{cart.length===0?<p>Votre panier est vide.</p>:<>{items.filter(p=>cart.includes(p.id)).map(p=><div className="admin-row" key={p.id}><span>{p.title}</span><b>{money(p.price)}</b><button onClick={()=>setCart(cart.filter(id=>id!==p.id))}>Retirer</button></div>)}<h3>Total · {money(total)}</h3><p>Le paiement SASPay est en mode démonstration.</p><button className="primary" onClick={()=>{setOwned([...new Set([...owned,...cart])]);setCart([]);setModal(null);setNotice("Commande de démonstration terminée");go("Bibliothèque")}}>Simuler la commande</button></>}</div>}
+ {modal==="donate"&&<div className="dialog-content"><h2>Soutenir Melen Studio</h2><p>Choisissez un montant pour contribuer au studio.</p><input type="number" min="1" value={amount} onChange={e=>setAmount(Number(e.target.value))}/><p>Paiement de démonstration.</p><button className="primary" disabled={amount<1} onClick={()=>{setModal(null);setNotice("Don de démonstration enregistré")}}>Simuler un don</button></div>}
+ {modal==="account"&&<Account player={player} onPlayer={setPlayer} onLibrary={()=>{setModal(null);go("Bibliothèque")}}/>}
+ </div></div>}
+ </div>
+}

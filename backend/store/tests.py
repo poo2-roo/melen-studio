@@ -1,0 +1,161 @@
+from django.test import TestCase
+from .models import Product
+
+class CatalogTests(TestCase):
+    def test_only_published_products_are_listed(self):
+        Product.objects.create(slug="demo",title="Demo",kind="Jeu",category="Aventure",price=0,description="Demo",published=True)
+        Product.objects.create(slug="draft",title="Draft",kind="Asset",category="3D",price=10,description="Draft",published=False)
+        response = self.client.get("/api/catalog/")
+        self.assertEqual(response.status_code,200)
+        self.assertEqual([p["id"] for p in response.json()],["demo"])
+    def test_catalog_is_read_only(self):
+        self.assertEqual(self.client.post("/api/catalog/").status_code,405)
+
+class DashboardTests(TestCase):
+    def test_admin_dashboard_renders(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_superuser(username="test-admin",email="test@example.com",password="test-only")
+        self.client.force_login(user)
+        response = self.client.get("/admin/")
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,"Tableau de bord")
+        self.assertContains(response,"Ajouter un produit")
+    def test_product_list_renders(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_superuser(username="test-admin",email="test@example.com",password="test-only")
+        self.client.force_login(user)
+        self.assertEqual(self.client.get("/admin/store/product/").status_code,200)
+
+class ReleaseTests(TestCase):
+    def test_release_file_is_saved_with_product_version(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from unittest.mock import patch
+        from django.core.files.storage import FileSystemStorage
+        from .models import ProductRelease
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as folder, patch.object(ProductRelease._meta.get_field("file"), "storage", FileSystemStorage(location=folder)):
+            product = Product.objects.create(slug="test-game",title="Test",kind="Jeu",category="Aventure",description="Demo")
+            release = ProductRelease.objects.create(product=product,version="1.0",channel="demo",platform="windows",
+                file=SimpleUploadedFile("demo.zip",b"example archive"))
+            self.assertTrue(release.file.name.startswith("releases/test-game/demo/windows/1-0/"))
+            with release.file.open("rb") as uploaded:
+                self.assertEqual(uploaded.read(),b"example archive")
+    def test_release_admin_form(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_superuser(username="release-admin",password="test-only")
+        self.client.force_login(user)
+        self.assertEqual(self.client.get("/admin/store/productrelease/add/").status_code,200)
+
+class ReleaseCatalogTests(TestCase):
+    def test_only_published_releases_are_listed(self):
+        from .models import ProductRelease
+        product = Product.objects.create(slug="release-game",title="Test",kind="Jeu",category="Aventure",description="Demo",published=True)
+        ProductRelease.objects.create(product=product,version="1.0",file="example.zip",published=True)
+        ProductRelease.objects.create(product=product,version="2.0",file="draft.zip",published=False)
+        releases = self.client.get("/api/catalog/").json()[0]["releases"]
+        self.assertEqual([r["version"] for r in releases],["1.0"])
+
+class AuthTests(TestCase):
+    password = "CorrectHorse1"
+
+    def post(self, path, payload, token=""):
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {token}"} if token else {}
+        return self.client.post(path, data=payload, content_type="application/json", **headers)
+
+    def register(self, email="joueur@exemple.fr", name="Awa"):
+        return self.post("/api/auth/register/", {"email": email, "password": self.password, "name": name})
+
+    def test_register_login_and_me(self):
+        created = self.register()
+        self.assertEqual(created.status_code, 201)
+        access = created.json()["access"]
+        me = self.client.get("/api/auth/me/", HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.assertEqual(me.json()["user"]["name"], "Awa")
+        self.assertFalse(me.json()["user"]["totp_enabled"])
+        again = self.post("/api/auth/login/", {"email": "joueur@exemple.fr", "password": self.password})
+        self.assertIn("access", again.json())
+        self.assertEqual(self.post("/api/auth/login/", {"email": "joueur@exemple.fr", "password": "mauvais-mot"}).status_code, 401)
+        self.assertEqual(self.register().status_code, 409)
+
+    def test_refresh_rotates_and_logout_revokes(self):
+        created = self.register().json()
+        refreshed = self.post("/api/auth/refresh/", {"refresh": created["refresh"]})
+        self.assertEqual(refreshed.status_code, 200)
+        self.assertEqual(self.post("/api/auth/refresh/", {"refresh": created["refresh"]}).status_code, 401)
+        self.assertEqual(self.post("/api/auth/refresh/", {"refresh": created["access"]}).status_code, 401)
+        current = refreshed.json()["refresh"]
+        self.assertEqual(self.post("/api/auth/logout/", {"refresh": current}).status_code, 200)
+        self.assertEqual(self.post("/api/auth/refresh/", {"refresh": current}).status_code, 401)
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
+
+    def test_totp_is_required_after_confirmation(self):
+        import pyotp
+        access = self.register().json()["access"]
+        setup = self.post("/api/auth/2fa/setup/", {}, access)
+        self.assertEqual(setup.status_code, 200)
+        secret = setup.json()["secret"]
+        code = pyotp.TOTP(secret).now()
+        confirmed = self.post("/api/auth/2fa/confirm/", {"code": code}, access)
+        self.assertEqual(confirmed.status_code, 200)
+        self.assertTrue(confirmed.json()["user"]["totp_enabled"])
+        recovery = confirmed.json()["recovery_codes"]
+        self.assertEqual(len(recovery), 8)
+        login = self.post("/api/auth/login/", {"email": "joueur@exemple.fr", "password": self.password})
+        self.assertTrue(login.json()["mfa_required"])
+        challenge = login.json()["challenge"]
+        self.assertEqual(self.post("/api/auth/verify/", {"challenge": challenge, "code": "000000"}).status_code, 401)
+        verified = self.post("/api/auth/verify/", {"challenge": challenge, "code": pyotp.TOTP(secret).now()})
+        self.assertEqual(verified.status_code, 200)
+        self.assertIn("access", verified.json())
+        self.assertEqual(self.post("/api/auth/verify/", {"challenge": challenge, "code": pyotp.TOTP(secret).now()}).status_code, 401)
+        second = self.post("/api/auth/login/", {"email": "joueur@exemple.fr", "password": self.password}).json()["challenge"]
+        with_recovery = self.post("/api/auth/verify/", {"challenge": second, "code": recovery[0]})
+        self.assertEqual(with_recovery.status_code, 200)
+        reused = self.post("/api/auth/login/", {"email": "joueur@exemple.fr", "password": self.password}).json()["challenge"]
+        self.assertEqual(self.post("/api/auth/verify/", {"challenge": reused, "code": recovery[0]}).status_code, 401)
+        fresh = with_recovery.json()["access"]
+        disabled = self.post("/api/auth/2fa/disable/", {"password": self.password, "code": pyotp.TOTP(secret).now()}, fresh)
+        self.assertEqual(disabled.status_code, 200)
+        self.assertFalse(disabled.json()["user"]["totp_enabled"])
+        self.assertIn("access", self.post("/api/auth/login/", {"email": "joueur@exemple.fr", "password": self.password}).json())
+
+class CommunityTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_user(username="player",email="player@example.com")
+        self.game = Product.objects.create(slug="community-game",title="Game",kind="Jeu",category="Aventure",description="Demo",published=True)
+
+    def test_profile_name_and_avatar(self):
+        from unittest.mock import patch
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.storage import FileSystemStorage
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import PlayerProfile
+        image = BytesIO()
+        Image.new("RGB",(40,40),"orange").save(image,format="PNG")
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as folder, \
+             patch("store.community_views._require_user",return_value=(self.user,None)), \
+             patch.object(PlayerProfile._meta.get_field("avatar"),"storage",FileSystemStorage(location=folder,base_url="/media/")):
+            response = self.client.post("/api/community/profile/update/",{
+                "display_name":"Joueur test","avatar":SimpleUploadedFile("photo.png",image.getvalue(),content_type="image/png")})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.json()["name"],"Joueur test")
+            self.assertTrue(response.json()["avatar"].endswith(".webp"))
+
+    def test_comment_lifecycle(self):
+        from unittest.mock import patch
+        with patch("store.community_views._require_user",return_value=(self.user,None)):
+            url = "/api/community/games/community-game/comments/"
+            response = self.client.post("/api/community/games/comments/submit/?slug=community-game",data='{"body":"Très bon jeu"}',content_type="application/json")
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(self.client.get(url).json()["comments"][0]["body"],"Très bon jeu")
+            response = self.client.post("/api/community/games/comments/submit/?slug=community-game",data='{"body":"Très bon jeu !"}',content_type="application/json")
+            self.assertEqual(response.status_code,200)
+            response = self.client.post("/api/community/games/comments/submit/?slug=community-game",data='{"action":"delete"}',content_type="application/json")
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(self.client.get(url).json()["comments"],[])
