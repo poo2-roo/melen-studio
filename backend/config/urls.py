@@ -1,11 +1,17 @@
 from django.contrib import admin
 from django.urls import path
+from django.shortcuts import redirect
+import os
 from django.conf import settings
 from django.views.static import serve
 from store.community_views import profile_view, update_profile, comments_view, comment_submit
 from store.views import catalog
 from store.auth_views import confirm_2fa, disable_2fa, login, logout, me, refresh, register, setup_2fa, verify_2fa
+def storefront_home(request):
+    return redirect(os.environ.get("STOREFRONT_URL", "http://localhost:3000/"))
+
 urlpatterns = [
+    path("", storefront_home, name="storefront-home"),
     path("admin/", admin.site.urls),
     path("api/community/profile/", profile_view),
     path("api/community/profile/update/", update_profile),
