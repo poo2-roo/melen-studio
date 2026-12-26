@@ -10,3 +10,4 @@ __pycache__/
 .venv/
 backend/uploads/
 backend/public_media/
+backend/staticfiles/
