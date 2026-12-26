@@ -12,6 +12,7 @@ def catalog(request):
     data = [{
         "id":p.slug,"title":p.title,"kind":p.kind,"category":p.category,
         "price":float(p.price),"art":p.art,"description":p.description,"rating":p.rating,
+        "cover_url":p.cover.url if p.cover else None,
         "releases":[{"version":r.version,"channel":r.channel,"platform":r.platform,"notes":r.notes}
                     for r in p.published_releases]
     } for p in products]

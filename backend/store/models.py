@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from .avatar_storage import avatar_storage
 class Product(models.Model):
     class Kind(models.TextChoices):
         GAME = "Jeu", "Jeu"
@@ -10,6 +11,7 @@ class Product(models.Model):
     category = models.CharField(max_length=120)
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     art = models.CharField(max_length=40, default="moss")
+    cover = models.ImageField(storage=avatar_storage, upload_to="covers/", max_length=500, blank=True, verbose_name="Image de couverture")
     description = models.TextField()
     rating = models.CharField(max_length=8, default="—")
     published = models.BooleanField(default=False)
@@ -62,8 +64,6 @@ class ProductRelease(models.Model):
         constraints = [models.UniqueConstraint(fields=["product","version","channel","platform"], name="unique_product_release")]
     def __str__(self):
         return f"{self.product} · {self.version} · {self.get_channel_display()} · {self.get_platform_display()}"
-
-from .avatar_storage import avatar_storage
 
 class PlayerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="player_profile")

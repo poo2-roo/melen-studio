@@ -6,6 +6,7 @@ from django.conf import settings
 from django.views.static import serve
 from store.community_views import profile_view, update_profile, comments_view, comment_submit
 from store.views import catalog
+from store.downloads import download_demo
 from store.auth_views import confirm_2fa, disable_2fa, login, logout, me, refresh, register, setup_2fa, verify_2fa
 def storefront_home(request):
     return redirect(os.environ.get("STOREFRONT_URL", "http://localhost:3000/"))
@@ -18,6 +19,7 @@ urlpatterns = [
     path("api/community/games/comments/submit/", comment_submit),
     path("api/community/games/<slug:slug>/comments/", comments_view),
     path("api/catalog/", catalog),
+    path("api/games/<slug:slug>/demo/", download_demo),
     path("api/auth/register/", register),
     path("api/auth/login/", login),
     path("api/auth/verify/", verify_2fa),

@@ -1,15 +1,18 @@
 from django.contrib import admin
+from .forms import ProductForm, ProductReleaseForm
 from .models import Product, Order, OrderItem, Entitlement, Donation, PlayerProfile, GameComment
 admin.site.site_header = "Melen Studio â€” Gestion du studio"
 from .models import ProductRelease
 class ProductReleaseInline(admin.StackedInline):
     model = ProductRelease
+    form = ProductReleaseForm
     extra = 0
-    fields = ("version","channel","platform","file","notes","published")
+    fields = ("version","channel","platform","file","r2_key","notes","published")
     show_change_link = True
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
+    form = ProductForm
     list_display = ("title","kind","price","published")
     list_filter = ("kind","published")
     search_fields = ("title","category")
@@ -26,6 +29,7 @@ admin.site.register(Entitlement)
 admin.site.register(Donation)
 @admin.register(ProductRelease)
 class ProductReleaseAdmin(admin.ModelAdmin):
+    form = ProductReleaseForm
     list_display = ("product","version","channel","platform","published","created_at")
     list_filter = ("channel","platform","published","created_at")
     search_fields = ("product__title","version")

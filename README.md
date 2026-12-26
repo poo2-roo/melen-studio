@@ -101,3 +101,9 @@ python backend/manage.py runserver
 ~~~
 
 Relancer aussi Next.js avec npm run dev. En production, les médias locaux doivent être servis par l’hébergement si R2 est absent.
+
+## Couvertures et fichiers R2 existants
+
+Après la migration, dans **Catalogue → Modifier un produit**, envoyer une image de couverture ou renseigner sa clé dans **Image déjà dans R2**. Utiliser la clé exacte sans le nom du bucket.
+
+Dans **Fichiers et versions**, choisir une édition puis renseigner **Fichier déjà dans R2** si le ZIP existe déjà. Django vérifie sa présence dans le bucket configuré lors de l’enregistrement. Aucun nouvel envoi n’est nécessaire. Une démo publiée propose le téléchargement dans la boutique. Les téléchargements des versions complètes après achat restent à intégrer.

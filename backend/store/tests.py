@@ -159,3 +159,53 @@ class CommunityTests(TestCase):
             response = self.client.post("/api/community/games/comments/submit/?slug=community-game",data='{"action":"delete"}',content_type="application/json")
             self.assertEqual(response.status_code,200)
             self.assertEqual(self.client.get(url).json()["comments"],[])
+
+class CoverAndR2Tests(TestCase):
+    def test_cover_reference_can_be_associated(self):
+        from unittest.mock import Mock, patch
+        from django.test import override_settings
+        from .forms import ProductForm
+        bucket = Mock()
+        bucket.exists.return_value = True
+        with override_settings(R2_BUCKET_NAME="test-bucket"), patch("store.forms.storages", {"releases":bucket}):
+            form = ProductForm(data={"slug":"cover-game","title":"Cover game","kind":"Jeu","category":"FPS",
+                "price":"0","art":"moss","description":"Test","rating":"—","published":"on",
+                "cover_r2_key":"covers/game.jpg"})
+            self.assertTrue(form.is_valid(),form.errors)
+            product = form.save()
+            self.assertEqual(product.cover.name,"covers/game.jpg")
+            bucket.exists.assert_called_with("covers/game.jpg")
+
+    def test_existing_release_reference_and_demo(self):
+        from unittest.mock import Mock, patch
+        from django.test import override_settings
+        from .forms import ProductReleaseForm
+        product = Product.objects.create(slug="linked-game",title="Linked",kind="Jeu",category="FPS",description="Test",published=True)
+        bucket = Mock()
+        bucket.exists.return_value = True
+        with override_settings(R2_BUCKET_NAME="test-bucket"), patch("store.forms.storages", {"releases":bucket}):
+            form = ProductReleaseForm(data={"product":product.pk,"version":"1.0","channel":"demo",
+                "platform":"windows","r2_key":"domple/demo.zip","published":"on"})
+            self.assertTrue(form.is_valid(),form.errors)
+            release = form.save()
+            self.assertEqual(release.file.name,"domple/demo.zip")
+        with override_settings(R2_BUCKET_NAME="test-bucket"), patch("django.core.files.storage.Storage.url",return_value="https://example.com/demo.zip"):
+            self.assertTrue(release.published)
+
+    def test_published_demo_downloads_from_local_storage(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import FileSystemStorage
+        from django.test import override_settings
+        from .models import ProductRelease
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as folder, \
+             override_settings(R2_BUCKET_NAME=""), \
+             patch.object(ProductRelease._meta.get_field("file"), "storage", FileSystemStorage(location=folder)):
+            product = Product.objects.create(slug="download-game",title="Game",kind="Jeu",category="FPS",description="Test",published=True)
+            ProductRelease.objects.create(product=product,version="1.0",channel="demo",file=ContentFile(b"demo",name="demo.zip"),published=True)
+            response = self.client.get("/api/games/download-game/demo/")
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(b"".join(response.streaming_content),b"demo")
+            response.close()

@@ -71,3 +71,5 @@
 .comment-card p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0!important;font-size:13px}
 .comment-actions{display:flex;gap:10px;margin:10px 0}
 .comment-actions button{color:#ffbd48;font-size:12px;padding:0}
+.catalog-alert{border:1px solid #705133;background:#30271e;color:#ffd485;border-radius:9px;padding:12px 15px;margin-bottom:18px;font-size:13px}
+.demo-button{text-decoration:none}
