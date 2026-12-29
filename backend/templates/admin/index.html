@@ -10,15 +10,15 @@
 <div class="dash-stats">
  {% if perms.store.view_product %}<a href="{% url 'admin:store_product_changelist' %}" class="dash-stat"><span>Catalogue</span><strong>{{ d.products }}</strong><small>{{ d.published }} produits publiés</small></a>{% endif %}
  {% if perms.store.view_order %}<a href="{% url 'admin:store_order_changelist' %}" class="dash-stat"><span>Commandes</span><strong>{{ d.orders }}</strong><small>{{ d.pending }} en attente</small></a>
- <div class="dash-stat"><span>Ventes payées</span><strong>{{ d.revenue|floatformat:2 }} €</strong><small>Montant cumulé</small></div>{% endif %}
- {% if perms.store.view_donation %}<a href="{% url 'admin:store_donation_changelist' %}" class="dash-stat"><span>Donations payées</span><strong>{{ d.donations|floatformat:2 }} €</strong><small>Montant cumulé</small></a>{% endif %}
+ <div class="dash-stat"><span>Ventes payées</span><strong>{{ d.revenue|floatformat:0 }} FCFA</strong><small>Montant cumulé</small></div>{% endif %}
+ {% if perms.store.view_donation %}<a href="{% url 'admin:store_donation_changelist' %}" class="dash-stat"><span>Donations payées</span><strong>{{ d.donations|floatformat:0 }} FCFA</strong><small>Montant cumulé</small></a>{% endif %}
  {% if perms.store.view_entitlement %}<a href="{% url 'admin:store_entitlement_changelist' %}" class="dash-stat"><span>Produits attribués</span><strong>{{ d.possessions }}</strong><small>Bibliothèques des joueurs</small></a>{% endif %}
  {% if perms.store.view_gamecomment %}<a href="{% url 'admin:store_gamecomment_changelist' %}" class="dash-stat"><span>Commentaires visibles</span><strong>{{ d.visible_comments }}</strong><small>Communauté</small></a>{% endif %}
 </div>
 {% if perms.store.view_product %}<div class="dash-panel">
  <div class="panel-heading"><div><div class="dash-kicker">PRODUITS</div><h2>Catalogue récent</h2></div><a href="{% url 'admin:store_product_changelist' %}">Voir le catalogue →</a></div>
  <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Produit</th><th>Type</th><th>Prix</th><th>État</th><th></th></tr></thead><tbody>
- {% for p in d.recent_products %}<tr><td><strong>{{ p.title }}</strong><small>{{ p.category }}</small></td><td>{{ p.kind }}</td><td>{{ p.price|floatformat:2 }} €</td><td>{% if p.published %}<span class="status published">Publié</span>{% else %}<span class="status">Brouillon</span>{% endif %}</td><td><a href="{% url 'admin:store_product_change' p.pk %}">Modifier</a></td></tr>
+ {% for p in d.recent_products %}<tr><td><strong>{{ p.title }}</strong><small>{{ p.category }}</small></td><td>{{ p.kind }}</td><td>{{ p.price|floatformat:0 }} FCFA</td><td>{% if p.published %}<span class="status published">Publié</span>{% else %}<span class="status">Brouillon</span>{% endif %}</td><td><a href="{% url 'admin:store_product_change' p.pk %}">Modifier</a></td></tr>
  {% empty %}<tr><td colspan="5">Aucun produit pour le moment.</td></tr>{% endfor %}
  </tbody></table></div>
 </div>{% endif %}
@@ -29,7 +29,7 @@
  </tbody></table></div>{% else %}<div class="dash-empty">Aucun fichier enregistré. {% if perms.store.add_productrelease %}<a href="{% url 'admin:store_productrelease_add' %}">Ajouter une version →</a>{% endif %}</div>{% endif %}
 </div>{% endif %}
 {% if perms.store.view_order %}<div class="dash-panel"><div class="panel-heading"><div><div class="dash-kicker">ACTIVITÉ</div><h2>Dernières commandes</h2></div><a href="{% url 'admin:store_order_changelist' %}">Toutes les commandes →</a></div>
- {% if d.recent_orders %}<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Commande</th><th>Client</th><th>Total</th><th>État</th></tr></thead><tbody>{% for o in d.recent_orders %}<tr><td><a href="{% url 'admin:store_order_change' o.pk %}">#{{ o.pk }}</a></td><td>{{ o.user }}</td><td>{{ o.total }} €</td><td>{{ o.status }}</td></tr>{% endfor %}</tbody></table></div>
+ {% if d.recent_orders %}<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Commande</th><th>Client</th><th>Total</th><th>État</th></tr></thead><tbody>{% for o in d.recent_orders %}<tr><td><a href="{% url 'admin:store_order_change' o.pk %}">#{{ o.pk }}</a></td><td>{{ o.user }}</td><td>{{ o.total|floatformat:0 }} FCFA</td><td>{{ o.status }}</td></tr>{% endfor %}</tbody></table></div>
  {% else %}<div class="dash-empty">Aucune commande enregistrée pour le moment.</div>{% endif %}
 </div>
 {% endif %}

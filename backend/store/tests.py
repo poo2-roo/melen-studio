@@ -365,7 +365,7 @@ class OrderWorkflowTests(TestCase):
     def setUp(self):
         from django.contrib.auth import get_user_model
         self.user = get_user_model().objects.create_user(username="order-player")
-        self.product = Product.objects.create(slug="paid-order-game",title="Game",kind="Jeu",category="FPS",description="Test",price=19.99,published=True)
+        self.product = Product.objects.create(slug="paid-order-game",title="Game",kind="Jeu",category="FPS",description="Test",price=13113,published=True)
 
     def test_order_uses_catalog_price_and_stays_pending(self):
         from unittest.mock import patch
@@ -374,7 +374,7 @@ class OrderWorkflowTests(TestCase):
             response = self.client.post("/api/orders/create/",data='{"products":["paid-order-game"],"total":"0.01"}',content_type="application/json")
             self.assertEqual(response.status_code,201)
             order = Order.objects.get()
-            self.assertEqual(str(order.total),"19.99")
+            self.assertEqual(str(order.total),"13113.00")
             self.assertEqual(order.status,"pending")
             self.assertFalse(Entitlement.objects.filter(user=self.user).exists())
             self.assertEqual(self.client.get("/api/orders/").json()["orders"][0]["id"],order.pk)
@@ -384,8 +384,8 @@ class OrderWorkflowTests(TestCase):
         from django.contrib import admin
         from .admin import OrderAdmin
         from .models import Order, OrderItem, Entitlement
-        order = Order.objects.create(user=self.user,total="19.99")
-        OrderItem.objects.create(order=order,product=self.product,price="19.99")
+        order = Order.objects.create(user=self.user,total="13113")
+        OrderItem.objects.create(order=order,product=self.product,price="13113")
         model_admin = OrderAdmin(Order,admin.site)
         with patch.object(model_admin,"message_user"):
             model_admin.confirm_external_payment(None,Order.objects.filter(pk=order.pk))
